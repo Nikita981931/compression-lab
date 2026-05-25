@@ -21,7 +21,7 @@ from entropy_coding import (
 LZSS_BUF  = 4096
 LZSS_LA   = 16
 LZW_DICT  = 16384
-BWT_BLOCK = 400_000   # меньше блок — быстрее для теста
+BWT_BLOCK = 20_000
 RLE_MS    = 8
 RLE_MC    = 5
 

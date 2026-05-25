@@ -1,6 +1,52 @@
 from collections import Counter
 
 
+# ============================================================
+# Наивный BWT — прямое построение матрицы (Задание 2)
+# Сложность: O(n²) памяти, O(n² log n) времени
+# Пригоден только для коротких строк
+# ============================================================
+
+def bwt_naive_encode(data: bytes) -> tuple:
+    """
+    Прямое BWT через построение матрицы всех циклических сдвигов.
+    Возвращает (bwt_bytes, primary_index).
+    Сложность: O(n²) памяти, O(n² log n) времени.
+    """
+    data = data + b'\x00'           # добавляем sentinel
+    n = len(data)
+    # Строим все n циклических сдвигов
+    rotations = [data[i:] + data[:i] for i in range(n)]
+    # Сортируем лексикографически
+    rotations.sort()
+    # Последний столбец — BWT
+    bwt = bytes(row[-1] for row in rotations)
+    # Индекс строки, заканчивающейся на sentinel — это оригинальная строка
+    primary_index = next(i for i, row in enumerate(rotations) if row[-1] == 0)
+    return bwt, primary_index
+
+
+def bwt_naive_decode(bwt_data: bytes, primary_index: int) -> bytes:
+    """
+    Обратное BWT через прямое построение матрицы.
+    На каждом шаге: сортируем, затем добавляем BWT слева.
+    Сложность: O(n²) памяти, O(n² log n) времени.
+    """
+    n = len(bwt_data)
+    # Начинаем с одного столбца — последнего (BWT)
+    table = [bytes([b]) for b in bwt_data]
+    for _ in range(n - 1):
+        table.sort()
+        table = [bytes([bwt_data[i]]) + table[i] for i in range(n)]
+    table.sort()
+    # Строка на позиции primary_index — исходная строка с sentinel
+    return bytes(table[primary_index])[:-1]  # убираем sentinel \x00
+
+
+# ============================================================
+# BWT через суффиксный массив (Задание 4) — эффективная версия
+# ============================================================
+
 def build_suffix_array(data: bytes):
     suffixes = sorted(range(len(data)), key=lambda i: data[i:])
     return suffixes
@@ -69,10 +115,22 @@ def bwt_sa_decode_file(input_path: str, output_path: str):
 
 if __name__ == "__main__":
     test = b"banana"
+
+    print("=== Наивный BWT (матричный) ===")
+    enc_naive, idx_naive = bwt_naive_encode(test)
+    print(f"BWT: {enc_naive}  primary_index={idx_naive}")
+    dec_naive = bwt_naive_decode(enc_naive, idx_naive)
+    print(f"Decoded: {dec_naive}")
+    assert dec_naive == test, f"FAIL naive: {dec_naive}"
+    print("Наивный BWT: OK\n")
+
+    print("=== BWT через суффиксный массив ===")
     enc, idx = bwt_sa_encode_block(test)
-    print("BWT encoded:", enc)
-    print("Primary index:", idx)
+    print(f"BWT: {enc}  primary_index={idx}")
     dec = bwt_sa_decode_block(enc, idx)
-    print("Decoded:", dec)
-    assert dec == test, f"FAIL: {dec} != {test}"
-    print("Тест пройден.")
+    print(f"Decoded: {dec}")
+    assert dec == test, f"FAIL SA: {dec}"
+    print("BWT суффиксный массив: OK\n")
+
+    assert enc_naive == enc, "Результаты наивного и SA методов не совпадают!"
+    print("Оба метода дают одинаковый результат: OK")
